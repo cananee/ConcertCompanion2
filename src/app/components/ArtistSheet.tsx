@@ -1,4 +1,5 @@
-import { X, Music, Star, Plus } from "lucide-react";
+import { useState } from "react";
+import { X, Music, Star, Plus, Check } from "lucide-react";
 
 interface Artist {
   id: string;
@@ -53,6 +54,16 @@ export function ArtistSheet({ artist, onClose }: ArtistSheetProps) {
 
   const setlist = SETLISTS[artist.name] ?? DEFAULT_SETLIST;
   const nowPlaying = setlist.find(s => s.status === "live");
+  const [favorited, setFavorited] = useState(false);
+  const [saved, setSaved] = useState<Set<"spotify" | "apple">>(new Set());
+
+  const toggleSaved = (platform: "spotify" | "apple") => {
+    setSaved(prev => {
+      const next = new Set(prev);
+      next.has(platform) ? next.delete(platform) : next.add(platform);
+      return next;
+    });
+  };
 
   return (
     <div
@@ -109,8 +120,13 @@ export function ArtistSheet({ artist, onClose }: ArtistSheetProps) {
                   <p className="text-white font-semibold text-sm truncate">{nowPlaying.title}</p>
                   <p className="text-[#A0A0B8] text-xs">{artist.name}</p>
                 </div>
-                <button className="w-9 h-9 bg-[#7B5EA7]/15 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Star className="w-4 h-4 text-[#7B5EA7]" />
+                <button
+                  onClick={() => setFavorited(f => !f)}
+                  aria-label={favorited ? "Unfavorite this track" : "Favorite this track"}
+                  aria-pressed={favorited}
+                  className="w-9 h-9 bg-[#7B5EA7]/15 rounded-full flex items-center justify-center flex-shrink-0 active:scale-90 transition-transform"
+                >
+                  <Star className={`w-4 h-4 text-[#7B5EA7] ${favorited ? "fill-[#7B5EA7]" : ""}`} />
                 </button>
               </div>
             )}
@@ -150,15 +166,34 @@ export function ArtistSheet({ artist, onClose }: ArtistSheetProps) {
               </div>
             </div>
 
-            {/* Save to streaming */}
+            {/* Save to streaming — no real Spotify/Apple Music integration in
+                this client-only build, so this saves to your local plan and
+                says so, rather than pretending to write to an external
+                account (interaction audit). */}
             <div className="grid grid-cols-2 gap-3">
-              <button className="flex items-center justify-center gap-2 py-3.5 bg-[#1DB954]/10 border border-[#1DB954]/25 rounded-xl text-[#1DB954] text-sm font-medium active:scale-95 transition-transform">
-                <Plus className="w-4 h-4" />
-                Spotify
+              <button
+                onClick={() => toggleSaved("spotify")}
+                aria-pressed={saved.has("spotify")}
+                className={`flex items-center justify-center gap-2 py-3.5 min-h-11 rounded-xl text-sm font-medium active:scale-95 transition-transform ${
+                  saved.has("spotify")
+                    ? "bg-[#1DB954]/20 border border-[#1DB954]/40 text-[#1DB954]"
+                    : "bg-[#1DB954]/10 border border-[#1DB954]/25 text-[#1DB954]"
+                }`}
+              >
+                {saved.has("spotify") ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {saved.has("spotify") ? "Added to plan" : "Spotify"}
               </button>
-              <button className="flex items-center justify-center gap-2 py-3.5 bg-[#FC3C44]/10 border border-[#FC3C44]/25 rounded-xl text-[#FC3C44] text-sm font-medium active:scale-95 transition-transform">
-                <Plus className="w-4 h-4" />
-                Apple Music
+              <button
+                onClick={() => toggleSaved("apple")}
+                aria-pressed={saved.has("apple")}
+                className={`flex items-center justify-center gap-2 py-3.5 min-h-11 rounded-xl text-sm font-medium active:scale-95 transition-transform ${
+                  saved.has("apple")
+                    ? "bg-[#FC3C44]/20 border border-[#FC3C44]/40 text-[#FC3C44]"
+                    : "bg-[#FC3C44]/10 border border-[#FC3C44]/25 text-[#FC3C44]"
+                }`}
+              >
+                {saved.has("apple") ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {saved.has("apple") ? "Added to plan" : "Apple Music"}
               </button>
             </div>
           </div>

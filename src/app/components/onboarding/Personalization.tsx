@@ -1,11 +1,13 @@
 import { ChevronRight, Check } from "lucide-react";
 import { useState } from "react";
+import { OnboardingBackButton } from "./OnboardingBackButton";
 
 interface PersonalizationProps {
   onComplete: () => void;
+  onBack?: () => void;
 }
 
-export function Personalization({ onComplete }: PersonalizationProps) {
+export function Personalization({ onComplete, onBack }: PersonalizationProps) {
   const [selectedGenres, setSelectedGenres] = useState<Set<string>>(new Set());
 
   const genres = [
@@ -35,6 +37,7 @@ export function Personalization({ onComplete }: PersonalizationProps) {
 
   return (
     <div className="h-full bg-black text-white flex flex-col p-8">
+      <OnboardingBackButton onBack={onBack} />
       <div className="flex-1 flex flex-col justify-center">
         <h1 className="text-3xl mb-3 text-center">Pick Your Favorite Genres</h1>
         <p className="text-zinc-400 text-center mb-10">

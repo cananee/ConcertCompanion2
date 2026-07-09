@@ -1,4 +1,4 @@
-import { Copy, Share2, Check } from "lucide-react";
+import { Copy, Share2, Check, Link2 } from "lucide-react";
 import { useState } from "react";
 
 interface InviteSheetProps {
@@ -7,21 +7,36 @@ interface InviteSheetProps {
   onClose: () => void;
 }
 
-export function InviteSheet({ groupName, inviteCode, onClose }: InviteSheetProps) {
-  const [copied, setCopied] = useState(false);
+function buildInviteLink(groupName: string, inviteCode: string): string {
+  const { origin, pathname } = window.location;
+  return `${origin}${pathname}#/join/${inviteCode}?n=${encodeURIComponent(groupName)}`;
+}
 
-  const handleCopy = () => {
+export function InviteSheet({ groupName, inviteCode, onClose }: InviteSheetProps) {
+  const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  const inviteLink = buildInviteLink(groupName, inviteCode);
+
+  const handleCopyCode = () => {
     navigator.clipboard.writeText(inviteCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopied("code");
+    setTimeout(() => setCopied(null), 2000);
+  };
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(inviteLink);
+    setCopied("link");
+    setTimeout(() => setCopied(null), 2000);
   };
 
   const handleShare = () => {
     if (navigator.share) {
       navigator.share({
-        title: `Join ${groupName} on Festival Friends`,
-        text: `Use code ${inviteCode} to join our group and see where everyone is at the festival!`,
+        title: `Join ${groupName} on ConcertCompanion`,
+        text: `Join "${groupName}" and see where everyone is, live.`,
+        url: inviteLink,
       });
+    } else {
+      handleCopyLink();
     }
   };
 
@@ -47,30 +62,45 @@ export function InviteSheet({ groupName, inviteCode, onClose }: InviteSheetProps
           </div>
         </div>
 
-        <h2 className="text-2xl text-white mb-2 text-center">Invite</h2>
+        <h2 className="text-2xl text-white mb-2 text-center">Invite friends to {groupName}</h2>
         <p className="text-zinc-400 text-center mb-8 max-w-sm mx-auto">
-          Send this invite code to your friends or family. Adding members is always free.
+          Anyone who opens the link joins {groupName} instantly — live location sharing starts as soon as they land on the map.
         </p>
 
-        <div className="bg-zinc-800 border border-zinc-700 rounded-2xl p-6 mb-6">
-          <p className="text-xs text-zinc-400 text-center mb-2">Invite Code</p>
+        <div className="bg-zinc-800 border border-zinc-700 rounded-2xl p-6 mb-3">
+          <p className="text-xs text-zinc-400 text-center mb-2">Room Code</p>
           <div className="flex items-center justify-center gap-3">
             <p className="text-4xl text-white tracking-widest font-mono">{inviteCode}</p>
             <button
-              onClick={handleCopy}
+              onClick={handleCopyCode}
               className="w-10 h-10 rounded-xl bg-zinc-700 flex items-center justify-center text-lime-400"
             >
-              {copied ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
+              {copied === "code" ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
             </button>
           </div>
         </div>
+
+        <button
+          onClick={handleCopyLink}
+          className="w-full flex items-center justify-between gap-3 px-4 py-3 mb-6 bg-zinc-800/60 border border-zinc-700 rounded-xl text-left"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Link2 className="w-4 h-4 text-zinc-400 shrink-0" />
+            <span className="text-zinc-400 text-sm truncate">{inviteLink.replace(/^https?:\/\//, "")}</span>
+          </div>
+          {copied === "link" ? (
+            <Check className="w-4 h-4 text-lime-400 shrink-0" />
+          ) : (
+            <span className="text-lime-400 text-sm shrink-0">Copy</span>
+          )}
+        </button>
 
         <button
           onClick={handleShare}
           className="w-full px-8 py-4 bg-lime-400 text-black rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-lime-400/30 mb-3"
         >
           <Share2 className="w-5 h-5" />
-          <span>Share</span>
+          <span>Share Invite Link</span>
         </button>
 
         <button

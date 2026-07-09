@@ -1,11 +1,13 @@
 import { ChevronRight, Navigation, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
+import { OnboardingBackButton } from "./OnboardingBackButton";
 
 interface MapPreviewProps {
   onNext: () => void;
+  onBack?: () => void;
 }
 
-export function MapPreview({ onNext }: MapPreviewProps) {
+export function MapPreview({ onNext, onBack }: MapPreviewProps) {
   const [activeUsers, setActiveUsers] = useState(3);
 
   useEffect(() => {
@@ -24,6 +26,7 @@ export function MapPreview({ onNext }: MapPreviewProps) {
   return (
     <div className="h-full bg-black text-white flex flex-col">
       <div className="flex-1 relative bg-gradient-to-b from-zinc-900 via-zinc-800 to-zinc-900 overflow-hidden">
+        <OnboardingBackButton onBack={onBack} />
         <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_50%_50%,rgba(132,204,22,0.15),transparent_70%)]"></div>
 
         <div className="absolute top-8 left-0 right-0 text-center z-10">

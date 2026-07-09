@@ -34,7 +34,7 @@ export function Layout() {
             }
           >
             <Users className="w-6 h-6" />
-            <span className="text-xs">People</span>
+            <span className="text-xs">Map</span>
           </NavLink>
 
           <NavLink

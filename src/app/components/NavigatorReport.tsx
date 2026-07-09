@@ -1,4 +1,4 @@
-import { X, Share2, MapPin, Users, Music, Clock, Trophy, Footprints } from "lucide-react";
+import { X, Share2, MapPin, Users, Music, Clock, Trophy, Footprints, Lock } from "lucide-react";
 
 interface NavigatorReportProps {
   event: {
@@ -110,6 +110,33 @@ export function NavigatorReport({ event, onClose }: NavigatorReportProps) {
                 className="px-3 py-2 bg-[#141420] border border-white/8 rounded-xl text-sm text-white"
               >
                 {artist}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Friends' recaps — most-requested addition from the usability study.
+            Honest placeholder: not built yet, so it says so instead of faking
+            data or silently doing nothing (H3.3). */}
+        <div>
+          <h2 className="text-white font-semibold mb-4">Friends' recaps</h2>
+          <div className="space-y-2">
+            {CREW.filter(m => !m.isYou).map(member => (
+              <div
+                key={member.name}
+                className="w-full flex items-center gap-3 p-3.5 bg-[#141420] border border-white/8 rounded-xl opacity-60"
+              >
+                <div className="w-10 h-10 rounded-full bg-[#1E1E2E] flex items-center justify-center text-lg flex-shrink-0">
+                  {member.avatar}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-white text-sm">{member.name}'s Navigator Report</p>
+                  <p className="text-[#A0A0B8] text-xs">Shared recaps aren't live yet</p>
+                </div>
+                <span className="flex items-center gap-1 text-[#A0A0B8] text-xs px-2 py-1 bg-white/5 rounded-lg flex-shrink-0">
+                  <Lock className="w-3 h-3" />
+                  Coming soon
+                </span>
               </div>
             ))}
           </div>

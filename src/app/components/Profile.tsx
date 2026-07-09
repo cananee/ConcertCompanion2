@@ -1,16 +1,41 @@
 import { useState } from "react";
-import { User, Eye, Bell, Download, Settings, LogOut, Share2, RefreshCw } from "lucide-react";
+import { Eye, Bell, Download, Settings, LogOut, Share2, RefreshCw, X, CheckCircle, MapPin } from "lucide-react";
 import { useApp } from "../context/AppContext";
 
 export function Profile() {
-  const { visibilityMode, setVisibilityMode, userGroups } = useApp();
+  const { visibilityMode, setVisibilityMode, userGroups, events } = useApp();
   const [showVisibilitySettings, setShowVisibilitySettings] = useState(false);
+  const [showOfflineMaps, setShowOfflineMaps] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [notificationsOn, setNotificationsOn] = useState(
+    typeof Notification !== "undefined" && Notification.permission === "granted"
+  );
+
+  const showNotice = (text: string) => {
+    setNotice(text);
+    setTimeout(() => setNotice(null), 3000);
+  };
 
   const handleResetApp = () => {
-    if (confirm("Reset app to empty state? (For testing purposes)")) {
-      localStorage.removeItem("user_groups");
+    if (confirm("Leave all groups and reset to empty state? (For testing purposes)")) {
+      localStorage.removeItem("joined_groups");
+      localStorage.removeItem("active_group_code");
       window.location.reload();
     }
+  };
+
+  const handleToggleNotifications = async () => {
+    if (typeof Notification === "undefined") {
+      showNotice("Notifications aren't supported in this browser");
+      return;
+    }
+    if (Notification.permission === "granted") {
+      showNotice("Notifications are on — manage them in your browser/OS settings to turn off");
+      return;
+    }
+    const result = await Notification.requestPermission();
+    setNotificationsOn(result === "granted");
+    showNotice(result === "granted" ? "Notifications turned on" : "Notifications permission denied");
   };
 
   return (
@@ -60,7 +85,10 @@ export function Profile() {
               <div className="w-2 h-2 rounded-full bg-lime-400"></div>
             </button>
 
-            <button className="w-full flex items-center justify-between p-4 bg-zinc-900 border border-zinc-800 rounded-xl">
+            <button
+              onClick={() => setShowVisibilitySettings(true)}
+              className="w-full flex items-center justify-between p-4 min-h-11 bg-zinc-900 border border-zinc-800 rounded-xl"
+            >
               <div className="flex items-center gap-3">
                 <Share2 className="w-5 h-5 text-lime-400" />
                 <div className="text-left">
@@ -70,14 +98,18 @@ export function Profile() {
               </div>
             </button>
 
-            <button className="w-full flex items-center justify-between p-4 bg-zinc-900 border border-zinc-800 rounded-xl">
+            <button
+              onClick={handleToggleNotifications}
+              className="w-full flex items-center justify-between p-4 min-h-11 bg-zinc-900 border border-zinc-800 rounded-xl"
+            >
               <div className="flex items-center gap-3">
                 <Bell className="w-5 h-5 text-lime-400" />
                 <div className="text-left">
                   <p className="text-white">Notifications</p>
-                  <p className="text-zinc-400 text-sm">Manage notification preferences</p>
+                  <p className="text-zinc-400 text-sm">{notificationsOn ? "On" : "Tap to enable"}</p>
                 </div>
               </div>
+              <div className={`w-2 h-2 rounded-full ${notificationsOn ? "bg-lime-400" : "bg-zinc-600"}`}></div>
             </button>
           </div>
         </div>
@@ -85,7 +117,10 @@ export function Profile() {
         <div className="mb-6">
           <h2 className="text-xl text-white mb-4">Account</h2>
           <div className="space-y-3">
-            <button className="w-full flex items-center justify-between p-4 bg-zinc-900 border border-zinc-800 rounded-xl">
+            <button
+              onClick={() => setShowOfflineMaps(true)}
+              className="w-full flex items-center justify-between p-4 min-h-11 bg-zinc-900 border border-zinc-800 rounded-xl"
+            >
               <div className="flex items-center gap-3">
                 <Download className="w-5 h-5 text-lime-400" />
                 <div className="text-left">
@@ -95,7 +130,10 @@ export function Profile() {
               </div>
             </button>
 
-            <button className="w-full flex items-center justify-between p-4 bg-zinc-900 border border-zinc-800 rounded-xl">
+            <button
+              onClick={() => showNotice("App preferences aren't available in this preview build")}
+              className="w-full flex items-center justify-between p-4 min-h-11 bg-zinc-900 border border-zinc-800 rounded-xl"
+            >
               <div className="flex items-center gap-3">
                 <Settings className="w-5 h-5 text-lime-400" />
                 <div className="text-left">
@@ -107,7 +145,7 @@ export function Profile() {
 
             <button
               onClick={handleResetApp}
-              className="w-full flex items-center justify-between p-4 bg-orange-500/10 border border-orange-500/20 rounded-xl"
+              className="w-full flex items-center justify-between p-4 min-h-11 bg-orange-500/10 border border-orange-500/20 rounded-xl"
             >
               <div className="flex items-center gap-3">
                 <RefreshCw className="w-5 h-5 text-orange-400" />
@@ -118,7 +156,10 @@ export function Profile() {
               </div>
             </button>
 
-            <button className="w-full flex items-center justify-between p-4 bg-red-500/10 border border-red-500/20 rounded-xl">
+            <button
+              onClick={() => showNotice("This preview build has no real accounts, so there's nothing to sign out of")}
+              className="w-full flex items-center justify-between p-4 min-h-11 bg-red-500/10 border border-red-500/20 rounded-xl"
+            >
               <div className="flex items-center gap-3">
                 <LogOut className="w-5 h-5 text-red-400" />
                 <div className="text-left">
@@ -129,6 +170,43 @@ export function Profile() {
           </div>
         </div>
       </div>
+
+      {notice && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 max-w-[340px] px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl shadow-lg">
+          <p className="text-white text-sm text-center">{notice}</p>
+        </div>
+      )}
+
+      {showOfflineMaps && (
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-50" onClick={() => setShowOfflineMaps(false)}>
+          <div className="absolute bottom-0 left-0 right-0 bg-zinc-900 rounded-t-3xl p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="w-12 h-1 bg-zinc-700 rounded-full mx-auto mb-6"></div>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl text-white">Offline Maps</h2>
+              <button onClick={() => setShowOfflineMaps(false)} aria-label="Close" className="w-9 h-9 bg-zinc-800 rounded-full flex items-center justify-center">
+                <X className="w-4 h-4 text-zinc-400" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              {events.map((event) => (
+                <div key={event.id} className="flex items-center justify-between p-4 bg-zinc-800 border border-zinc-700 rounded-xl">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <MapPin className="w-5 h-5 text-lime-400 flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-white truncate">{event.name}</p>
+                      <p className="text-zinc-400 text-sm">{event.hasOfflineMap ? "Downloaded" : "Not downloaded"}</p>
+                    </div>
+                  </div>
+                  {event.hasOfflineMap && <CheckCircle className="w-5 h-5 text-lime-400 flex-shrink-0" />}
+                </div>
+              ))}
+              {events.length === 0 && (
+                <p className="text-zinc-400 text-sm text-center py-6">No events yet — join one from Discover.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showVisibilitySettings && (
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-50" onClick={() => setShowVisibilitySettings(false)}>

@@ -1,35 +1,36 @@
-import { MapPin, Bluetooth, Camera, Bell, ChevronRight } from "lucide-react";
+import { MapPin, Camera, Bell, ChevronRight } from "lucide-react";
+import { OnboardingBackButton } from "./OnboardingBackButton";
 
 interface PermissionsOverviewProps {
   onNext: () => void;
+  onBack?: () => void;
 }
 
-export function PermissionsOverview({ onNext }: PermissionsOverviewProps) {
+export function PermissionsOverview({ onNext, onBack }: PermissionsOverviewProps) {
+  // Just a preview of what's coming and when — none of these are requested
+  // here. Location comes next; camera and notifications are asked for later,
+  // right when AR and rally pins are first used (H1.1).
   const permissions = [
     {
       icon: MapPin,
       title: "Location",
-      description: "Share your location to help friends find you and navigate to meetup points",
-    },
-    {
-      icon: Bluetooth,
-      title: "Bluetooth",
-      description: "Detect nearby friends and improve location accuracy in crowded venues",
+      description: "Asked for next, so friends can find you and navigate to meetup points",
     },
     {
       icon: Camera,
       title: "Camera",
-      description: "Capture memories and use AR navigation to find friends in real-time",
+      description: "Only asked the first time you open AR navigation to find a friend",
     },
     {
       icon: Bell,
       title: "Notifications",
-      description: "Get alerts when friends are nearby or send you rally points",
+      description: "Only asked the first time you send a rally point to your crew",
     },
   ];
 
   return (
     <div className="h-full bg-gradient-to-b from-zinc-900 to-black text-white flex flex-col p-8">
+      <OnboardingBackButton onBack={onBack} />
       <div className="flex-1 flex flex-col justify-center">
         <h1 className="text-3xl mb-3 text-center">Allow the App These Permissions</h1>
         <p className="text-zinc-400 text-center mb-10">

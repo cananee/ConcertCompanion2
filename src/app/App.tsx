@@ -11,7 +11,9 @@ export default function App() {
   const restart = useCallback(() => {
     // Clear onboarding state so it restarts from scratch
     localStorage.removeItem("onboarding_completed");
-    localStorage.removeItem("user_groups");
+    localStorage.removeItem("joined_groups");
+    localStorage.removeItem("active_group_code");
+    localStorage.removeItem("event_map_state");
     setShowSplash(true);
     setResetKey((k) => k + 1);
   }, []);

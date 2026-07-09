@@ -1,27 +1,40 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router";
-import { ArrowLeft, Download, MapPin, Users, MessageCircle, Image as ImageIcon, Star } from "lucide-react";
+import { ArrowLeft, Download, MapPin, Users, MessageCircle, Image as ImageIcon, Star, Zap } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { ArtistSheet } from "./ArtistSheet";
 
 export function EventHub() {
   const { eventId } = useParams();
   const navigate = useNavigate();
-  const { events, updateEventOfflineMap, setActiveEvent, setFestivalMode } = useApp();
+  const { events, updateEventOfflineMap, setActiveEvent } = useApp();
   const event = events.find(e => e.id === eventId);
   const [activeTab, setActiveTab] = useState<"overview" | "map" | "social">("overview");
   const [selectedArtist, setSelectedArtist] = useState<{ id: string; name: string; stage: string; time: string; genre: string } | null>(null);
+  const [showDownloadToast, setShowDownloadToast] = useState(false);
+  const [favoritedArtists, setFavoritedArtists] = useState<Set<string>>(new Set());
+
+  const toggleFavoriteArtist = (artistId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setFavoritedArtists(prev => {
+      const next = new Set(prev);
+      next.has(artistId) ? next.delete(artistId) : next.add(artistId);
+      return next;
+    });
+  };
 
   if (!event) {
     return <div className="h-screen bg-black text-white flex items-center justify-center">Event not found</div>;
   }
 
+  // updateEventOfflineMap already auto-activates + persists festival mode for
+  // this specific event id — no separate setFestivalMode call needed (and
+  // calling it here would race against a stale `activeEvent` closure if this
+  // isn't the currently-active event).
   const handleDownloadMap = () => {
     updateEventOfflineMap(event.id, true);
-    setTimeout(() => {
-      setActiveEvent(event);
-      setFestivalMode(true);
-    }, 500);
+    setShowDownloadToast(true);
+    setTimeout(() => setShowDownloadToast(false), 3500);
   };
 
   const tabs = [
@@ -81,14 +94,24 @@ export function EventHub() {
               <h3 className="text-xl text-white mb-4">Lineup</h3>
               <div className="space-y-3">
                 {event.artists.map(artist => (
-                  <button
+                  <div
                     key={artist.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelectedArtist(artist)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-left active:scale-[0.98] transition-transform"
+                    onKeyDown={(e) => e.key === "Enter" && setSelectedArtist(artist)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded-xl p-4 text-left active:scale-[0.98] transition-transform cursor-pointer"
                   >
                     <div className="flex items-center justify-between mb-2">
                       <h4 className="text-white">{artist.name}</h4>
-                      <Star className="w-5 h-5 text-zinc-600" />
+                      <button
+                        onClick={(e) => toggleFavoriteArtist(artist.id, e)}
+                        aria-label={favoritedArtists.has(artist.id) ? `Unfavorite ${artist.name}` : `Favorite ${artist.name}`}
+                        aria-pressed={favoritedArtists.has(artist.id)}
+                        className="w-9 h-9 -m-2 flex items-center justify-center active:scale-90 transition-transform"
+                      >
+                        <Star className={`w-5 h-5 ${favoritedArtists.has(artist.id) ? "text-[#F5A623] fill-[#F5A623]" : "text-zinc-600"}`} />
+                      </button>
                     </div>
                     <div className="flex items-center gap-4 text-sm text-zinc-400">
                       <span>{artist.time}</span>
@@ -100,7 +123,7 @@ export function EventHub() {
                         {artist.genre}
                       </span>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -109,6 +132,12 @@ export function EventHub() {
 
         {activeTab === "map" && (
           <div className="space-y-4">
+            {showDownloadToast && (
+              <div className="flex items-center gap-2 px-4 py-3 bg-lime-400/10 border border-lime-400/30 rounded-2xl">
+                <Zap className="w-4 h-4 text-lime-400 flex-shrink-0" />
+                <span className="text-lime-400 text-sm font-medium">Festival mode on — offline map ready</span>
+              </div>
+            )}
             {!event.hasOfflineMap ? (
               <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center">
                 <MapPin className="w-16 h-16 text-lime-400 mx-auto mb-4" />
@@ -116,7 +145,7 @@ export function EventHub() {
                 <p className="text-zinc-400 mb-6">Download the festival map for offline navigation</p>
                 <button
                   onClick={handleDownloadMap}
-                  className="w-full px-6 py-4 bg-lime-400 rounded-xl text-black flex items-center justify-center gap-2"
+                  className="w-full px-6 py-4 min-h-11 bg-lime-400 rounded-xl text-black flex items-center justify-center gap-2"
                 >
                   <Download className="w-5 h-5" />
                   <span>Download for Offline Use</span>
@@ -125,19 +154,18 @@ export function EventHub() {
             ) : (
               <div className="bg-lime-400/10 border border-lime-400/20 rounded-2xl p-6 text-center">
                 <div className="w-16 h-16 bg-lime-400 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Download className="w-8 h-8 text-black" />
+                  <Zap className="w-8 h-8 text-black" />
                 </div>
-                <h3 className="text-xl text-lime-400 mb-2">Map Downloaded</h3>
-                <p className="text-zinc-400 mb-6">Offline map is ready. Return to People tab to enable Festival Mode.</p>
+                <h3 className="text-xl text-lime-400 mb-2">Festival Mode Ready</h3>
+                <p className="text-zinc-400 mb-6">Offline map downloaded. Jump into the Map tab to see it live.</p>
                 <button
                   onClick={() => {
                     setActiveEvent(event);
-                    setFestivalMode(true);
                     navigate('/');
                   }}
-                  className="w-full px-6 py-4 bg-lime-400 rounded-xl text-black"
+                  className="w-full px-6 py-4 min-h-11 bg-lime-400 rounded-xl text-black"
                 >
-                  Go to Festival Mode
+                  Open Festival Map
                 </button>
               </div>
             )}
@@ -187,18 +215,24 @@ export function EventHub() {
               </div>
             </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
-              <div className="flex items-center gap-3 mb-4">
-                <MessageCircle className="w-5 h-5 text-lime-400" />
-                <h4 className="text-white">Event Chat</h4>
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 opacity-70">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <MessageCircle className="w-5 h-5 text-lime-400" />
+                  <h4 className="text-white">Event Chat</h4>
+                </div>
+                <span className="text-xs px-2 py-1 bg-white/5 text-zinc-400 rounded-lg">Coming soon</span>
               </div>
               <p className="text-zinc-400 text-sm">Connect with other festival-goers</p>
             </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
-              <div className="flex items-center gap-3 mb-4">
-                <ImageIcon className="w-5 h-5 text-lime-400" />
-                <h4 className="text-white">Event Feed</h4>
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 opacity-70">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <ImageIcon className="w-5 h-5 text-lime-400" />
+                  <h4 className="text-white">Event Feed</h4>
+                </div>
+                <span className="text-xs px-2 py-1 bg-white/5 text-zinc-400 rounded-lg">Coming soon</span>
               </div>
               <p className="text-zinc-400 text-sm">Photos and updates from attendees</p>
             </div>

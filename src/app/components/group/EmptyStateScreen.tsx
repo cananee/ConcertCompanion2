@@ -1,14 +1,15 @@
 import { Map, Compass, Calendar, User } from "lucide-react";
+import { OnboardingBackButton } from "../onboarding/OnboardingBackButton";
 
 interface EmptyStateScreenProps {
   onCreateGroup: () => void;
+  onBack?: () => void;
 }
 
-export function EmptyStateScreen({ onCreateGroup }: EmptyStateScreenProps) {
+export function EmptyStateScreen({ onCreateGroup, onBack }: EmptyStateScreenProps) {
   return (
-    <div className="h-full bg-black text-white flex flex-col">
-      {/* Top bar */}
-      
+    <div className="h-full bg-black text-white flex flex-col relative">
+      <OnboardingBackButton onBack={onBack} />
 
       <div className="flex-1 flex flex-col items-center justify-center px-8">
         <div className="w-56 h-56 mb-8 relative">

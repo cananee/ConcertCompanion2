@@ -1,12 +1,20 @@
 import { useState } from "react";
-import { Calendar, MapPin, Users, Image as ImageIcon, Download, CheckCircle, Map, Trophy } from "lucide-react";
+import { useNavigate } from "react-router";
+import { Calendar, MapPin, Image as ImageIcon, Download, CheckCircle, Map, Trophy, Zap } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { NavigatorReport } from "./NavigatorReport";
 
+const PAST_EVENTS = [
+  { id: "1", name: "Coachella 2025",   date: "April 12–14, 2025", location: "Indio, California", friends: ["🎨", "🎸", "🎭"], photos: 24 },
+  { id: "2", name: "Glastonbury 2025", date: "June 25–29, 2025",  location: "Somerset, UK",       friends: ["🎸", "🎪"],        photos: 18 },
+];
+
 export function MyEvents() {
-  const { events, updateEventOfflineMap, activeEvent } = useApp();
+  const { events, updateEventOfflineMap, setActiveEvent } = useApp();
+  const navigate = useNavigate();
   const [downloading, setDownloading] = useState<string | null>(null);
-  const [showReport, setShowReport] = useState(false);
+  const [showDownloadToast, setShowDownloadToast] = useState(false);
+  const [openReportFor, setOpenReportFor] = useState<{ name: string; date: string; location: string } | null>(null);
 
   const sziget = events.find(e => e.id === "sziget");
   const hasMap = sziget?.hasOfflineMap ?? false;
@@ -17,13 +25,16 @@ export function MyEvents() {
     setTimeout(() => {
       updateEventOfflineMap("sziget", true);
       setDownloading(null);
+      setShowDownloadToast(true);
+      setTimeout(() => setShowDownloadToast(false), 3500);
     }, 2200);
   };
 
-  const attendedEvents = [
-    { id: "1", name: "Coachella 2025",    date: "April 12–14, 2025", location: "Indio, California", friends: ["🎨", "🎸", "🎭"], photos: 24 },
-    { id: "2", name: "Glastonbury 2025",  date: "June 25–29, 2025",  location: "Somerset, UK",       friends: ["🎸", "🎪"],        photos: 18 },
-  ];
+  const handleOpenFestivalMap = () => {
+    if (!sziget) return;
+    setActiveEvent(sziget);
+    navigate("/");
+  };
 
   return (
     <div className="min-h-screen bg-black text-white pb-24">
@@ -31,6 +42,15 @@ export function MyEvents() {
         <h1 className="text-3xl mb-1">My Events</h1>
         <p className="text-zinc-400 text-sm">Your festival journey</p>
       </div>
+
+      {showDownloadToast && (
+        <div className="px-6 mb-2">
+          <div className="flex items-center gap-2 px-4 py-3 bg-lime-400/10 border border-lime-400/30 rounded-2xl">
+            <Zap className="w-4 h-4 text-lime-400 flex-shrink-0" />
+            <span className="text-lime-400 text-sm font-medium">Festival mode on — offline map ready</span>
+          </div>
+        </div>
+      )}
 
       <div className="px-6 space-y-8">
         {/* ── Upcoming ── */}
@@ -74,42 +94,58 @@ export function MyEvents() {
                   ))}
                 </div>
 
-                {/* Offline map download */}
-                <button
-                  onClick={handleDownloadMap}
-                  disabled={hasMap || downloading === "sziget"}
-                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl border transition-all mb-3 ${
-                    hasMap
-                      ? "bg-lime-400/10 border-lime-400/40 text-lime-400 cursor-default"
-                      : downloading === "sziget"
-                      ? "bg-zinc-800 border-zinc-600 text-zinc-400 cursor-wait"
-                      : "bg-zinc-800 border-zinc-600 text-white active:scale-95"
-                  }`}
-                >
-                  {hasMap ? (
-                    <>
-                      <CheckCircle className="w-4 h-4" />
-                      <span className="text-sm">Festival Map Downloaded</span>
-                    </>
-                  ) : downloading === "sziget" ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-zinc-500 border-t-lime-400 rounded-full animate-spin" />
-                      <span className="text-sm">Downloading…</span>
-                    </>
-                  ) : (
-                    <>
-                      <Download className="w-4 h-4" />
-                      <span className="text-sm">Download Festival Map</span>
-                    </>
-                  )}
-                </button>
+                {/* Offline map download / re-entry to festival mode (C1.5) */}
+                {hasMap ? (
+                  <button
+                    onClick={handleOpenFestivalMap}
+                    className="w-full flex items-center justify-center gap-2 py-3 min-h-11 rounded-xl border border-lime-400/40 bg-lime-400/10 text-lime-400 active:scale-95 transition-all mb-3"
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                    <span className="text-sm font-medium">Open Festival Map</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleDownloadMap}
+                    disabled={downloading === "sziget"}
+                    className={`w-full flex items-center justify-center gap-2 py-3 min-h-11 rounded-xl border transition-all mb-3 ${
+                      downloading === "sziget"
+                        ? "bg-zinc-800 border-zinc-600 text-zinc-400 cursor-wait"
+                        : "bg-zinc-800 border-zinc-600 text-white active:scale-95"
+                    }`}
+                  >
+                    {downloading === "sziget" ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-zinc-500 border-t-lime-400 rounded-full animate-spin" />
+                        <span className="text-sm">Downloading…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4" />
+                        <span className="text-sm">Download Festival Map</span>
+                      </>
+                    )}
+                  </button>
+                )}
 
                 {!hasMap && (
-                  <p className="text-zinc-500 text-xs text-center flex items-center justify-center gap-1">
+                  <p className="text-zinc-500 text-xs text-center flex items-center justify-center gap-1 mb-1">
                     <Map className="w-3 h-3" />
-                    Download to unlock Festival view in the Map tab
+                    Download to unlock Festival mode in the Map tab
                   </p>
                 )}
+
+                {/* Navigator Report lives directly under its own event, not at
+                    the bottom of the whole list (H3.1) */}
+                <button
+                  onClick={() => setOpenReportFor({ name: sziget.name, date: sziget.date, location: sziget.location })}
+                  className="w-full flex items-center justify-between gap-2 p-4 min-h-11 mt-1 bg-gradient-to-br from-[#7B5EA7]/15 to-[#141420] border border-[#7B5EA7]/25 rounded-xl active:scale-[0.98] transition-transform"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Trophy className="w-4 h-4 text-[#F5A623] flex-shrink-0" />
+                    <span className="text-white text-sm truncate">Navigator Report</span>
+                  </div>
+                  <span className="text-[#7B5EA7] text-xs font-semibold flex-shrink-0">View →</span>
+                </button>
               </div>
             </div>
           )}
@@ -119,7 +155,7 @@ export function MyEvents() {
         <div>
           <h2 className="text-xl text-white mb-4">Past Events</h2>
           <div className="space-y-4">
-            {attendedEvents.map(event => (
+            {PAST_EVENTS.map(event => (
               <div key={event.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
                 <div className="h-28 bg-gradient-to-br from-lime-400/20 to-cyan-400/20 flex items-center justify-center">
                   <span className="text-5xl">🎉</span>
@@ -136,7 +172,7 @@ export function MyEvents() {
                       <span>{event.location}</span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between pt-3 border-t border-zinc-800">
+                  <div className="flex items-center justify-between pt-3 border-t border-zinc-800 mb-3">
                     <div className="flex items-center gap-3">
                       <div className="flex -space-x-2">
                         {event.friends.map((f, i) => (
@@ -152,34 +188,31 @@ export function MyEvents() {
                       <span>{event.photos}</span>
                     </div>
                   </div>
+
+                  {/* Every past event gets its own recap right here (H3.1) */}
+                  <button
+                    onClick={() => setOpenReportFor({ name: event.name, date: event.date, location: event.location })}
+                    className="w-full flex items-center justify-between gap-2 p-4 min-h-11 bg-gradient-to-br from-[#7B5EA7]/15 to-[#141420] border border-[#7B5EA7]/25 rounded-xl active:scale-[0.98] transition-transform"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Trophy className="w-4 h-4 text-[#F5A623] flex-shrink-0" />
+                      <span className="text-white text-sm truncate">Navigator Report</span>
+                    </div>
+                    <span className="text-[#7B5EA7] text-xs font-semibold flex-shrink-0">View →</span>
+                  </button>
                 </div>
               </div>
             ))}
           </div>
         </div>
-
-        {/* Navigator Report CTA */}
-        <button
-          onClick={() => setShowReport(true)}
-          className="w-full bg-gradient-to-br from-[#7B5EA7]/15 to-[#141420] border border-[#7B5EA7]/25 rounded-2xl p-5 text-left active:scale-[0.98] transition-transform"
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <Trophy className="w-5 h-5 text-[#F5A623]" />
-            <h3 className="text-white font-semibold">Sziget 2026 Navigator Report</h3>
-          </div>
-          <p className="text-[#A0A0B8] text-sm mb-4">Your festival in numbers — crew time, acts caught, km walked, and your best moments.</p>
-          <div className="flex items-center gap-2">
-            <span className="text-[#7B5EA7] text-sm font-semibold">View full report →</span>
-          </div>
-        </button>
-
-        {showReport && (
-          <NavigatorReport
-            event={{ name: "Sziget Festival 2026", date: "Aug 10–15, 2026", location: "Budapest, Hungary" }}
-            onClose={() => setShowReport(false)}
-          />
-        )}
       </div>
+
+      {openReportFor && (
+        <NavigatorReport
+          event={openReportFor}
+          onClose={() => setOpenReportFor(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, MapPin, Calendar, Users, CheckCircle, Circle } from "lucide-react";
+import { Search, MapPin, Calendar, Users, CheckCircle, Circle, X, Music } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { useNavigate } from "react-router";
 
@@ -107,6 +107,7 @@ export function Discover() {
   const [activeTab, setActiveTab] = useState<Tab>("week");
   const [searchQuery, setSearchQuery] = useState("");
   const [joining, setJoining] = useState<Set<string>>(new Set(["sziget"]));
+  const [previewEvent, setPreviewEvent] = useState<DiscoverEvent | null>(null);
 
   const toggleJoin = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -264,7 +265,11 @@ export function Discover() {
           {filteredExtra.map((event) => (
             <div
               key={event.id}
-              className="relative bg-[#141420] border border-white/8 rounded-2xl overflow-hidden active:scale-[0.98] transition-transform"
+              onClick={() => setPreviewEvent(event)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && setPreviewEvent(event)}
+              className="relative bg-[#141420] border border-white/8 rounded-2xl overflow-hidden cursor-pointer active:scale-[0.98] transition-transform"
             >
               <button
                 onClick={(e) => toggleJoin(event.id, e)}
@@ -317,6 +322,76 @@ export function Discover() {
           ))}
         </div>
       </div>
+
+      {/* Event preview — these events don't have a full Event Hub built yet,
+          so tapping the card gives an honest "not built" state instead of
+          silently doing nothing (interaction audit). */}
+      {previewEvent && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end" onClick={() => setPreviewEvent(null)}>
+          <div
+            className="w-full max-w-[390px] mx-auto bg-[#141420] rounded-t-3xl p-6"
+            style={{ paddingBottom: "max(24px, env(safe-area-inset-bottom, 0px))" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-5" />
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="text-4xl flex-shrink-0">{previewEvent.emoji}</span>
+                <div className="min-w-0">
+                  <h2 className="text-white text-xl font-bold truncate">{previewEvent.name}</h2>
+                  <p className="text-[#A0A0B8] text-sm">{previewEvent.date}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setPreviewEvent(null)}
+                aria-label="Close"
+                className="w-9 h-9 bg-white/10 rounded-full flex items-center justify-center flex-shrink-0"
+              >
+                <X className="w-4 h-4 text-white/70" />
+              </button>
+            </div>
+            <div className="space-y-1.5 mb-4">
+              <div className="flex items-center gap-2 text-[#A0A0B8] text-sm">
+                <MapPin className="w-4 h-4 shrink-0" />
+                <span>{previewEvent.location}</span>
+              </div>
+              <div className="flex items-center gap-2 text-[#A0A0B8] text-sm">
+                <Music className="w-4 h-4 shrink-0" />
+                <span>{previewEvent.genre}</span>
+              </div>
+            </div>
+            <div className="flex gap-1.5 flex-wrap mb-5">
+              {previewEvent.stages.map((stage) => (
+                <div key={stage} className="px-2.5 py-1 rounded-lg text-xs border border-white/10 text-[#A0A0B8] bg-[#1E1E2E]">
+                  {stage}
+                </div>
+              ))}
+            </div>
+            <div className="px-4 py-3 bg-white/5 border border-white/10 rounded-xl mb-4">
+              <p className="text-[#A0A0B8] text-xs">
+                Full event pages (lineup, live map, schedule) are only built for Sziget in this preview build.
+              </p>
+            </div>
+            <button
+              onClick={(e) => { toggleJoin(previewEvent.id, e); }}
+              className={`w-full flex items-center justify-center gap-2 py-3.5 min-h-11 rounded-xl font-medium transition-all active:scale-[0.98] ${
+                joining.has(previewEvent.id)
+                  ? "bg-lime-400/15 border border-lime-400/30 text-lime-400"
+                  : "bg-lime-400 text-black"
+              }`}
+            >
+              {joining.has(previewEvent.id) ? (
+                <>
+                  <CheckCircle className="w-5 h-5" />
+                  <span>Going</span>
+                </>
+              ) : (
+                <span>Mark as Going</span>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

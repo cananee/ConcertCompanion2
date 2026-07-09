@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Map, Compass, Calendar, User, Bell, ChevronRight } from "lucide-react";
 import { DefaultMapLayer } from "../MapLayers";
+import { OnboardingBackButton } from "./OnboardingBackButton";
 
 interface SoloMapScreenProps {
   onNotificationTap: () => void;
+  onBack?: () => void;
 }
 
-export function SoloMapScreen({ onNotificationTap }: SoloMapScreenProps) {
+export function SoloMapScreen({ onNotificationTap, onBack }: SoloMapScreenProps) {
   const [showNotification, setShowNotification] = useState(false);
 
   useEffect(() => {
@@ -16,11 +18,9 @@ export function SoloMapScreen({ onNotificationTap }: SoloMapScreenProps) {
 
   return (
     <div className="h-full bg-black text-white flex flex-col overflow-hidden">
-      {/* Top bar */}
-      
-
       {/* Map area */}
       <div className="flex-1 relative bg-zinc-900 overflow-hidden">
+        <OnboardingBackButton onBack={onBack} />
         <DefaultMapLayer />
 
         {/* Ada's avatar — center */}

@@ -1,4 +1,7 @@
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from "react";
+import { useGeolocation, GeoLocation, GeoStatus } from "../hooks/useGeolocation";
+import { useLocationRoom, PeerLocation, RoomConnectionState, RoomEvent } from "../hooks/useLocationRoom";
+import { generateRoomCode, normalizeRoomCode, isValidRoomCode } from "../lib/roomCode";
 
 interface Friend {
   id: string;
@@ -46,14 +49,74 @@ export interface Group {
   inviteCode: string;
 }
 
+type VisibilityMode = "precise" | "approximate" | "ghost";
+
+interface JoinedGroup {
+  code: string;
+  name: string;
+}
+
+const JOINED_GROUPS_KEY = "joined_groups";
+const ACTIVE_GROUP_CODE_KEY = "active_group_code";
+
+function loadJoinedGroups(): JoinedGroup[] {
+  try {
+    const raw = localStorage.getItem(JOINED_GROUPS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveJoinedGroups(groups: JoinedGroup[]) {
+  try {
+    localStorage.setItem(JOINED_GROUPS_KEY, JSON.stringify(groups));
+  } catch {
+    // storage full or unavailable — non-fatal
+  }
+}
+
+interface EventMapState {
+  hasOfflineMap: boolean;
+  festivalMode: boolean;
+}
+
+const MAP_STATE_KEY = "event_map_state";
+
+function loadMapState(): Record<string, EventMapState> {
+  try {
+    const raw = localStorage.getItem(MAP_STATE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveMapState(state: Record<string, EventMapState>) {
+  try {
+    localStorage.setItem(MAP_STATE_KEY, JSON.stringify(state));
+  } catch {
+    // storage full or unavailable — non-fatal
+  }
+}
+
+function visibilityLabel(mode: VisibilityMode): string {
+  switch (mode) {
+    case "precise":
+      return "Sharing exact location";
+    case "approximate":
+      return "Sharing approximate area";
+    case "ghost":
+      return "Hidden — not sharing location";
+  }
+}
+
 interface AppContextType {
   currentUser: Friend;
-  groupName: string;
-  groupMembers: Friend[];
   festivalMode: boolean;
   setFestivalMode: (mode: boolean) => void;
-  visibilityMode: "precise" | "approximate" | "ghost";
-  setVisibilityMode: (mode: "precise" | "approximate" | "ghost") => void;
+  visibilityMode: VisibilityMode;
+  setVisibilityMode: (mode: VisibilityMode) => void;
   activeEvent: Event | null;
   setActiveEvent: (event: Event | null) => void;
   events: Event[];
@@ -66,73 +129,55 @@ interface AppContextType {
   setShowReunion: (show: boolean) => void;
   hasCompletedOnboarding: boolean;
   completeOnboarding: () => void;
+  // Groups — a user can belong to several; only one is "active" (live-sharing)
+  // at a time, since the P2P layer connects to a single room.
   userGroups: Group[];
   hasGroup: boolean;
-  createGroup: (name: string, memberCount?: number) => Group;
-  joinGroup: (code: string) => boolean;
+  activeGroupId: string | null;
+  createGroup: (name: string) => Group;
+  joinGroup: (code: string, name?: string) => boolean;
+  switchActiveGroup: (code: string) => void;
+  renameGroup: (code: string, newName: string) => void;
+  leaveGroup: (code?: string) => void;
+  // Live location
+  myLocation: GeoLocation;
+  geoStatus: GeoStatus;
+  // Live P2P room
+  roomPeers: PeerLocation[];
+  roomConnectionState: RoomConnectionState;
+  roomEvents: RoomEvent[];
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [festivalMode, setFestivalMode] = useState(false);
-  const [visibilityMode, setVisibilityMode] = useState<"precise" | "approximate" | "ghost">("precise");
+  const [mapState, setMapState] = useState<Record<string, EventMapState>>(() => loadMapState());
+  const [visibilityMode, setVisibilityMode] = useState<VisibilityMode>("precise");
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
   const [showNavigation, setShowNavigation] = useState(false);
   const [showReunion, setShowReunion] = useState(false);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(() => {
     return localStorage.getItem("onboarding_completed") === "true";
   });
-  const [userGroups, setUserGroups] = useState<Group[]>(() => {
-    const saved = localStorage.getItem("user_groups");
-    return saved ? JSON.parse(saved) : [];
+  const [joinedGroups, setJoinedGroupsState] = useState<JoinedGroup[]>(() => loadJoinedGroups());
+  const [activeGroupCode, setActiveGroupCodeState] = useState<string | null>(() => {
+    return localStorage.getItem(ACTIVE_GROUP_CODE_KEY);
   });
+
+  const persistJoinedGroups = (groups: JoinedGroup[]) => {
+    setJoinedGroupsState(groups);
+    saveJoinedGroups(groups);
+  };
+
+  const setActiveGroupCode = (code: string | null) => {
+    setActiveGroupCodeState(code);
+    if (code) localStorage.setItem(ACTIVE_GROUP_CODE_KEY, code);
+    else localStorage.removeItem(ACTIVE_GROUP_CODE_KEY);
+  };
 
   const completeOnboarding = () => {
     localStorage.setItem("onboarding_completed", "true");
     setHasCompletedOnboarding(true);
-  };
-
-  const generateInviteCode = () => {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let code = "";
-    for (let i = 0; i < 6; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return code;
-  };
-
-  const createGroup = (name: string, memberCount = 1): Group => {
-    const newGroup: Group = {
-      id: Date.now().toString(),
-      name,
-      memberCount,
-      visibility: "Sharing exact location",
-      inviteCode: generateInviteCode(),
-    };
-    const updated = [...userGroups, newGroup];
-    setUserGroups(updated);
-    localStorage.setItem("user_groups", JSON.stringify(updated));
-    // Global registry so others can find the group by code
-    localStorage.setItem(`group_code_${newGroup.inviteCode}`, JSON.stringify(newGroup));
-    return newGroup;
-  };
-
-  const joinGroup = (code: string): boolean => {
-    const raw = localStorage.getItem(`group_code_${code}`);
-    if (!raw) return false;
-    const found: Group = JSON.parse(raw);
-    const joinedGroup: Group = {
-      id: Date.now().toString(),
-      name: found.name,
-      memberCount: found.memberCount + 1,
-      visibility: "Sharing exact location",
-      inviteCode: code,
-    };
-    const updated = [...userGroups, joinedGroup];
-    setUserGroups(updated);
-    localStorage.setItem("user_groups", JSON.stringify(updated));
-    return true;
   };
 
   const currentUser: Friend = {
@@ -143,38 +188,85 @@ export function AppProvider({ children }: { children: ReactNode }) {
     location: { x: 50, y: 50 },
   };
 
-  const groupMembers: Friend[] = [
-    currentUser,
-    {
-      id: "mert",
-      name: "Mert",
-      avatar: "🎸",
-      status: "online",
-      location: { x: 65, y: 40 },
-      distance: "240m",
-      lastSeen: "2 min ago",
-      currentEvent: "Main Stage",
-    },
-    {
-      id: "lina",
-      name: "Lina",
-      avatar: "🎭",
-      status: "online",
-      location: { x: 35, y: 60 },
-      distance: "180m",
-      lastSeen: "just now",
-      currentEvent: "Forest Stage",
-    },
-    {
-      id: "deniz",
-      name: "Deniz",
-      avatar: "🎪",
-      status: "online",
-      location: { x: 55, y: 70 },
-      distance: "320m",
-      lastSeen: "5 min ago",
-    },
-  ];
+  const createGroup = (name: string): Group => {
+    const code = generateRoomCode();
+    persistJoinedGroups([...joinedGroups, { code, name }]);
+    setActiveGroupCode(code);
+    return { id: code, name, memberCount: 1, visibility: visibilityLabel(visibilityMode), inviteCode: code };
+  };
+
+  const joinGroup = (code: string, name?: string): boolean => {
+    const normalized = normalizeRoomCode(code);
+    if (!isValidRoomCode(normalized)) return false;
+    if (!joinedGroups.some(g => g.code === normalized)) {
+      persistJoinedGroups([...joinedGroups, { code: normalized, name: name ?? `Room ${normalized}` }]);
+    }
+    setActiveGroupCode(normalized);
+    return true;
+  };
+
+  // Switch which joined group is currently live-sharing. Leaves the old P2P
+  // room and joins the new one (only one room can be connected at a time).
+  const switchActiveGroup = (code: string) => {
+    if (joinedGroups.some(g => g.code === code)) setActiveGroupCode(code);
+  };
+
+  const renameGroup = (code: string, newName: string) => {
+    persistJoinedGroups(joinedGroups.map(g => (g.code === code ? { ...g, name: newName } : g)));
+  };
+
+  const leaveGroup = (code?: string) => {
+    const target = code ?? activeGroupCode;
+    if (!target) return;
+    const remaining = joinedGroups.filter(g => g.code !== target);
+    persistJoinedGroups(remaining);
+    if (activeGroupCode === target) {
+      setActiveGroupCode(remaining.length > 0 ? remaining[0].code : null);
+    }
+  };
+
+  // ── Real device location (own position — used for map centering + P2P broadcast) ──
+  const { location: myLocation, status: geoStatus, request: requestGeo, watch: watchGeo } = useGeolocation();
+
+  useEffect(() => {
+    if (geoStatus === "idle") requestGeo();
+    const stop = watchGeo();
+    return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const activeGroup = joinedGroups.find(g => g.code === activeGroupCode) ?? null;
+
+  // ── Live P2P room (serverless WebRTC via Trystero, signaled over Nostr relays) ──
+  // Only the active group is ever connected — switching groups leaves the old
+  // room and joins the new one instead of holding multiple rooms open at once.
+  const { peers, connectionState, roomEvents, resolvedGroupName } = useLocationRoom(
+    activeGroup?.code ?? null,
+    activeGroup?.name ?? "Crew",
+    { name: currentUser.name, avatar: currentUser.avatar },
+    myLocation,
+    visibilityMode
+  );
+
+  const roomPeers = useMemo(
+    () => Object.values(peers).sort((a, b) => a.name.localeCompare(b.name)),
+    [peers]
+  );
+
+  // Every joined group is listed; only the active one has live peer data —
+  // the rest show as "just you" until switched to.
+  const userGroups: Group[] = useMemo(() => {
+    return joinedGroups.map(g => {
+      const isActive = g.code === activeGroupCode;
+      return {
+        id: g.code,
+        name: isActive ? resolvedGroupName ?? g.name : g.name,
+        memberCount: isActive ? 1 + roomPeers.length : 1,
+        visibility: visibilityLabel(visibilityMode),
+        inviteCode: g.code,
+      };
+    });
+  }, [joinedGroups, activeGroupCode, resolvedGroupName, roomPeers.length, visibilityMode]);
 
   const szigetEvent: Event = {
     id: "sziget",
@@ -182,7 +274,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     date: "Aug 10–15, 2026",
     location: "Budapest, Hungary",
     isActive: true,
-    hasOfflineMap: false,
+    hasOfflineMap: mapState["sziget"]?.hasOfflineMap ?? false,
     stages: [
       { id: "main",     name: "Main Stage",           location: { x: 50, y: 22 }, color: "#7c3aed" },
       { id: "heineken", name: "Heineken Music Hall",   location: { x: 28, y: 54 }, color: "#16a34a" },
@@ -205,6 +297,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [events, setEvents] = useState<Event[]>([szigetEvent]);
   const [activeEvent, setActiveEvent] = useState<Event | null>(szigetEvent);
 
+  // Downloading a map auto-activates festival mode for that event (C1.2) and
+  // both flags persist per-event so they survive navigation/reload (C1.3).
   const updateEventOfflineMap = (eventId: string, hasMap: boolean) => {
     setEvents(prev =>
       prev.map(event =>
@@ -214,14 +308,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (activeEvent?.id === eventId) {
       setActiveEvent(prev => prev ? { ...prev, hasOfflineMap: hasMap } : null);
     }
+    setMapState(prev => {
+      const next = {
+        ...prev,
+        [eventId]: {
+          hasOfflineMap: hasMap,
+          festivalMode: hasMap ? true : (prev[eventId]?.festivalMode ?? false),
+        },
+      };
+      saveMapState(next);
+      return next;
+    });
+  };
+
+  const festivalMode = activeEvent ? mapState[activeEvent.id]?.festivalMode ?? false : false;
+
+  const setFestivalMode = (mode: boolean) => {
+    if (!activeEvent) return;
+    const eventId = activeEvent.id;
+    setMapState(prev => {
+      const next = {
+        ...prev,
+        [eventId]: {
+          hasOfflineMap: prev[eventId]?.hasOfflineMap ?? activeEvent.hasOfflineMap,
+          festivalMode: mode,
+        },
+      };
+      saveMapState(next);
+      return next;
+    });
   };
 
   return (
     <AppContext.Provider
       value={{
         currentUser,
-        groupName: userGroups.length > 0 ? userGroups[0].name : "Crew",
-        groupMembers,
         festivalMode,
         setFestivalMode,
         visibilityMode,
@@ -240,8 +361,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
         completeOnboarding,
         userGroups,
         hasGroup: userGroups.length > 0,
+        activeGroupId: activeGroupCode,
         createGroup,
         joinGroup,
+        switchActiveGroup,
+        renameGroup,
+        leaveGroup,
+        myLocation,
+        geoStatus,
+        roomPeers,
+        roomConnectionState: connectionState,
+        roomEvents,
       }}
     >
       {children}

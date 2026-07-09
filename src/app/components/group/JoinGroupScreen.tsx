@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { ArrowLeft, AlertCircle } from "lucide-react";
+import { normalizeRoomCode, isValidRoomCode } from "../../lib/roomCode";
+
+const CODE_LENGTH = 4;
 
 interface JoinGroupScreenProps {
   onBack: () => void;
@@ -11,28 +14,20 @@ export function JoinGroupScreen({ onBack, onJoin }: JoinGroupScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
 
-  const formatCode = (value: string) =>
-    value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  const formatCode = (value: string) => normalizeRoomCode(value).slice(0, CODE_LENGTH);
 
   const handleJoin = async () => {
-    const trimmed = code.trim().toUpperCase();
-    if (trimmed.length !== 6) return;
-
-    setError(null);
-    setJoining(true);
-
-    // Small delay to feel like a network lookup
-    await new Promise((r) => setTimeout(r, 600));
-
-    const raw = localStorage.getItem(`group_code_${trimmed}`);
-    if (!raw) {
-      setError("No group found with this code. Ask the group creator to check their invite code.");
-      setJoining(false);
+    if (!isValidRoomCode(code)) {
+      setError("That doesn't look like a valid room code.");
       return;
     }
 
-    setJoining(false);
-    onJoin(trimmed);
+    setError(null);
+    setJoining(true);
+    // A room is joined over WebRTC the moment we open it — this brief pause
+    // just gives the tap somewhere to land before the map takes over.
+    await new Promise((r) => setTimeout(r, 300));
+    onJoin(normalizeRoomCode(code));
   };
 
   return (
@@ -51,9 +46,9 @@ export function JoinGroupScreen({ onBack, onJoin }: JoinGroupScreenProps) {
           <span className="text-6xl">🔑</span>
         </div>
 
-        <h1 className="text-3xl font-bold mb-3 text-center">Join a Group</h1>
+        <h1 className="text-3xl font-bold mb-3 text-center">Join a Room</h1>
         <p className="text-[#A0A0B8] text-center mb-10 max-w-sm">
-          Enter the 6-character code your friend shared with you
+          Enter the 4-character code your friend shared with you
         </p>
 
         <div className="w-full max-w-sm mb-4">
@@ -62,10 +57,10 @@ export function JoinGroupScreen({ onBack, onJoin }: JoinGroupScreenProps) {
             value={code}
             onChange={(e) => { setCode(formatCode(e.target.value)); setError(null); }}
             onKeyDown={(e) => e.key === "Enter" && handleJoin()}
-            placeholder="XXXXXX"
+            placeholder="XXXX"
             autoFocus
             className={`w-full px-6 py-5 bg-[#141420] border rounded-2xl text-white text-center text-2xl tracking-[0.35em] placeholder-[#A0A0B8]/30 focus:outline-none transition-colors ${
-              error ? "border-[#E05C5C]" : code.length === 6 ? "border-lime-400" : "border-white/10 focus:border-[#7B5EA7]"
+              error ? "border-[#E05C5C]" : code.length === CODE_LENGTH ? "border-lime-400" : "border-white/10 focus:border-[#7B5EA7]"
             }`}
           />
           {error && (
@@ -76,16 +71,16 @@ export function JoinGroupScreen({ onBack, onJoin }: JoinGroupScreenProps) {
           )}
           {!error && (
             <p className="text-xs text-[#A0A0B8] mt-2 text-center">
-              {code.length}/6 characters
+              {code.length}/{CODE_LENGTH} characters
             </p>
           )}
         </div>
 
         <button
           onClick={handleJoin}
-          disabled={code.length !== 6 || joining}
+          disabled={code.length !== CODE_LENGTH || joining}
           className={`w-full max-w-sm px-8 py-4 rounded-2xl font-semibold transition-all flex items-center justify-center gap-2 ${
-            code.length === 6 && !joining
+            code.length === CODE_LENGTH && !joining
               ? "bg-lime-400 text-black shadow-lg shadow-lime-400/30 active:scale-[0.98]"
               : "bg-[#141420] text-[#A0A0B8] border border-white/10 cursor-not-allowed"
           }`}
@@ -93,9 +88,9 @@ export function JoinGroupScreen({ onBack, onJoin }: JoinGroupScreenProps) {
           {joining ? (
             <>
               <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-              Looking up group…
+              Joining…
             </>
-          ) : "Join Group"}
+          ) : "Join Room"}
         </button>
 
         <button

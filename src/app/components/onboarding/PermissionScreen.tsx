@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { OnboardingBackButton } from "./OnboardingBackButton";
 
 interface PermissionScreenProps {
   title: string;
@@ -7,9 +8,10 @@ interface PermissionScreenProps {
   illustration: string;
   onAllow: () => void | Promise<void>;
   onSkip?: () => void;
+  onBack?: () => void;
 }
 
-export function PermissionScreen({ title, description, illustration, onAllow, onSkip }: PermissionScreenProps) {
+export function PermissionScreen({ title, description, illustration, onAllow, onSkip, onBack }: PermissionScreenProps) {
   const [loading, setLoading] = useState(false);
 
   const handleAllow = async () => {
@@ -23,6 +25,7 @@ export function PermissionScreen({ title, description, illustration, onAllow, on
 
   return (
     <div className="h-full bg-gradient-to-b from-[#141420] to-[#0A0A0F] text-white flex flex-col p-8">
+      <OnboardingBackButton onBack={onBack} />
       <div className="flex-1 flex flex-col items-center justify-center">
         <div className="w-48 h-48 mb-8 bg-gradient-to-br from-[#7B5EA7]/20 to-lime-400/15 rounded-3xl flex items-center justify-center border border-white/10">
           <span className="text-8xl">{illustration}</span>
